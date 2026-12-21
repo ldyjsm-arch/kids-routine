@@ -83,6 +83,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .choices{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .choices button{background:#f1f5f9;border-radius:22px;padding:16px 6px;font-size:22px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:6px}
 .choices button span{font-size:56px}
+.choices.two{grid-template-columns:repeat(2,1fr)}
+.choices button.on{background:#dbeafe;outline:4px solid #2563eb}
+.rwset{margin-top:14px}
+.rwset label{display:block;font-size:22px;font-weight:800;margin-bottom:10px}
+.rwset select{font:inherit;font-size:22px;padding:4px 8px;border-radius:10px}
+.booknav{display:flex;align-items:center;justify-content:center;gap:16px;font-size:24px;font-weight:900;margin-bottom:10px}
+.booknav button[disabled]{opacity:.3}
 .sticker-new{font-size:140px;animation:transform .9s cubic-bezier(.3,1.4,.5,1)}
 
 /* 스티커북 */
@@ -445,7 +452,7 @@ const go = o => {
   if (moved) scrollTo(0, 0);  // 새 화면은 맨 위부터
 };
 let P = {kid:null, day:new Date().getDay(), slot:'am'};
-let SU = {step:1, n:2, names:[]};
+let SU = {step:1, n:2, names:[], rw:null};
 const app = document.getElementById('app');
 const ov = document.getElementById('ov');
 let ovQueue = [];
@@ -480,7 +487,7 @@ function restoreView() {
   } catch (e) {}
 }
 
-/* 처음 시작: 아이 수 → 이름 → 비밀번호 */
+/* 처음 시작: 아이 수 → 이름 → 선물 → 비밀번호 */
 function setupView() {
   const head = `<div class="setup"><div class="logo">${robotSVG('#2563eb')}</div><h1>변신 루틴</h1>`;
   if (SU.step === 1) return `${head}
@@ -492,6 +499,22 @@ function setupView() {
     ${Array.from({length:SU.n}, (_, i) => `<input class="big-in" id="su_name${i}" value="${esc(SU.names[i] || '')}" placeholder="${i+1}번째 아이 이름" maxlength="10">`).join('')}
     <p class="hint">이름은 이 기기 안에만 저장되고, 응원 멘트에 들어가요.</p>
     <div class="flex" style="justify-content:center"><button class="okbtn gray" data-act="su_back">이전</button><button class="okbtn" data-act="su_names">다음</button></div></div>`;
+  if (SU.step === 3) {
+    const rw = SU.rw || {on:null, every:10, text:''};
+    return `${head}
+    <h2>스티커를 모으면 선물을 줄까요?</h2>
+    <p class="hint" style="margin-top:0">할 일을 하면 별을 받고, 별이 모이면 스티커를 받아요.<br>스티커가 일정 개수 모일 때마다 약속한 선물을 줄 수 있어요.</p>
+    <div class="choices two">
+      <button class="${rw.on === true ? 'on' : ''}" data-act="su_rw" data-on="1"><span>🎁</span>네, 선물을 줄게요</button>
+      <button class="${rw.on === false ? 'on' : ''}" data-act="su_rw" data-on="0"><span>🏆</span>아니요, 칭찬만 할게요</button>
+    </div>
+    ${rw.on ? `<div class="rwset">
+      <label>스티커 <select id="su_every">${[5,10,15,20,30].map(n => `<option value="${n}" ${n === rw.every ? 'selected' : ''}>${n}</option>`).join('')}</select>개마다</label>
+      <input class="big-in" id="su_gift" value="${esc(rw.text)}" placeholder="선물 (예: 엄마랑 단둘이 데이트)" maxlength="30">
+      <p class="hint">처음엔 모든 아이에게 같은 선물로 정해져요. 아이마다 다르게 하려면 나중에 부모 모드에서 바꾸세요.<br>💡 아이와 같이 정하면 더 열심히 해요!</p></div>` : ''}
+    ${rw.on === false ? `<p class="hint">선물 이야기 없이, 스티커북 한 권을 다 채우면 칭찬해 줘요.<br>나중에 부모 모드에서 언제든 선물을 켤 수 있어요.</p>` : ''}
+    <div class="flex" style="justify-content:center"><button class="okbtn gray" data-act="su_back">이전</button><button class="okbtn" data-act="su_rwnext">다음</button></div></div>`;
+  }
   return `${head}
     <h2>부모 비밀번호를 정해 주세요</h2>
     <input class="big-in" id="su_pin" inputmode="numeric" maxlength="4" placeholder="숫자 4자리">
@@ -500,17 +523,26 @@ function setupView() {
 }
 function setupAct(a, b) {
   if (a === 'su_n') { SU.n = Number(b.dataset.n); SU.step = 2; }
+  if (a === 'su_back' && SU.step === 3 && SU.rw?.on) { SU.rw.every = Number(document.getElementById('su_every').value); SU.rw.text = document.getElementById('su_gift').value.trim(); }
   if (a === 'su_back') { if (SU.step === 2) SU.names = Array.from({length:SU.n}, (_, i) => document.getElementById('su_name' + i).value.trim()); SU.step--; }
   if (a === 'su_names') {
     SU.names = Array.from({length:SU.n}, (_, i) => document.getElementById('su_name' + i).value.trim());
     if (SU.names.some(n => !n)) { toast('이름을 모두 적어 주세요'); return; }
     SU.step = 3;
   }
+  const readRw = () => { if (SU.rw?.on) { SU.rw.every = Number(document.getElementById('su_every').value); SU.rw.text = document.getElementById('su_gift').value.trim(); } };
+  if (a === 'su_rw') { readRw(); SU.rw = {every:10, text:'', ...(SU.rw || {}), on: b.dataset.on === '1'}; }
+  if (a === 'su_rwnext') {
+    if (SU.rw?.on == null) { toast('선물을 줄지 골라 주세요'); return; }
+    readRw();
+    if (SU.rw.on && !SU.rw.text) { toast('선물 이름을 적어 주세요'); return; }
+    SU.step = 4;
+  }
   if (a === 'su_pin') {
     const v = document.getElementById('su_pin').value.trim();
     if (!/^\d{4}$/.test(v)) { toast('숫자 4자리로 적어 주세요'); return; }
     S = fresh(); S.pin = v;
-    SU.names.forEach(n => addKid(n));
+    SU.names.forEach(n => { const k = addKid(n); if (SU.rw?.on) k.reward = {on:true, every:SU.rw.every, text:SU.rw.text}; });
     S.setup = true; save();
     V = {screen:'home', kid:null, slot:null, preview:null, pvDate:null};
     render();
@@ -586,14 +618,19 @@ function kidView() {
 function bookView() {
   const k = kidById(V.kid), list = stickerList(k), len = list.length, per = perSticker(k.id);
   const got = S.got[k.id], stuck = S.stuck[k.id] ??= [], pend = pendingStickers(k.id);
-  const page = pend.length ? Math.floor(pend[0] / len) : Math.max(0, Math.floor((got - 1) / len));
+  const cur = pend.length ? Math.floor(pend[0] / len) : Math.max(0, Math.floor((got - 1) / len));
+  const page = Math.min(V.bk ?? cur, cur);
   const rw = k.reward || {}, every = Math.max(1, Number(rw.every) || 10);
   const slots = Array.from({length:len}, (_, j) => page * len + j);
   const gift = i => rw.on && (i + 1) % every === 0 ? '<b class="gift">🎁</b>' : '';
   const pagePend = pend.filter(i => Math.floor(i / len) === page);
-  return `<div class="top"><button class="back" data-act="kid" data-id="${k.id}">⬅️</button><div class="nm">📒 ${esc(k.name)} 스티커북${page ? ` ${page + 1}권` : ''}</div></div>
-  <div class="bookinfo">다음 스티커까지 ⭐ ${per - S.prog[k.id]}개!
-    ${rw.on ? `<div class="giftinfo">🎁 ${esc(rw.text || '선물')}까지 스티커 ${every - got % every}개</div>` : ''}</div>
+  return `<div class="top"><button class="back" data-act="kid" data-id="${k.id}">⬅️</button><div class="nm">📒 ${esc(k.name)} 스티커북</div></div>
+  ${cur > 0 ? `<div class="booknav">
+      <button class="pill" data-act="bk" data-b="${page - 1}" ${page === 0 ? 'disabled' : ''}>◀</button>
+      <span>${page + 1}권${page < cur ? ' (다 채웠어! 🏆)' : ''}</span>
+      <button class="pill" data-act="bk" data-b="${page + 1}" ${page >= cur ? 'disabled' : ''}>▶</button></div>` : ''}
+  ${page === cur ? `<div class="bookinfo">다음 스티커까지 ⭐ ${per - S.prog[k.id]}개!
+    ${rw.on ? `<div class="giftinfo">🎁 ${esc(rw.text || '선물')}까지 스티커 ${every - got % every}개</div>` : ''}</div>` : ''}
   <div class="book">${slots.map(i => stuck.includes(i) ? `<div data-slot="${i}">${list[i % len]}${gift(i)}</div>`
       : `<div class="lock ${pend.includes(i) ? 'wait' : ''}" data-slot="${i}">${pend.includes(i) ? '✨' : '❔'}${gift(i)}</div>`).join('')}</div>
   ${pagePend.length ? `<div class="tray"><h3>👇 받은 스티커를 눌러서 붙여 봐!</h3>
@@ -620,7 +657,11 @@ function stick(b) {
     (S.stuck[kid] ??= []).push(i); save();
     tone([1320, 660], .05, 'square', .18);
     confetti(r2.left + r2.width/2, r2.top + r2.height/2, 24, 160);
+    const len = stickerList(kidById(kid)).length, start = Math.floor(i / len) * len;
+    const full = Array.from({length:len}, (_, j) => start + j).every(x => S.stuck[kid].includes(x));
+    V.bk = null;
     render();
+    if (full) setTimeout(() => bookDoneBox(kidById(kid)), 500);
   }, 650);
 }
 
@@ -709,6 +750,14 @@ function stickerBox(s) {
     </div>`);
   sfx.star(); speak('새 스티커를 받았어요! 스티커북에 붙여 볼까?', true);
   confetti(innerWidth/2, innerHeight/2, 50, 380);
+}
+function bookDoneBox(k) {
+  showOv(`<h2>🏆 스티커북을 다 채웠어!</h2><div class="sticker-new">🏆</div>
+    <div class="cheer">정말 대단해! 끝까지 해냈어!</div>
+    <div class="cheer" style="font-size:20px">다음 스티커북이 기다리고 있어 📒</div>
+    <button class="okbtn" data-act="close">신난다! 🎉</button>`);
+  sfx.wow(); speak(withName('{아}, 스티커북을 다 채웠어! 정말 대단해!', k.name), true);
+  confetti(innerWidth/2, innerHeight/2, 90, 460);
 }
 function rewardBox(text) {
   showOv(`<h2>🎁 선물 받는 날!</h2><div class="sticker-new">🎁</div>
@@ -875,12 +924,13 @@ document.addEventListener('click', e => {
   }
   else if (a === 'home') { sfx.tap(); go({screen:'home'}); }
   else if (a === 'slot') { sfx.tap(); V.slot = b.dataset.slot; render(); }
-  else if (a === 'book') { sfx.tap(); V.screen = 'book'; render(); }
+  else if (a === 'book') { sfx.tap(); V.screen = 'book'; V.bk = null; render(); }
+  else if (a === 'bk') { sfx.tap(); V.bk = Number(b.dataset.b); render(); }
   else if (a === 'task') { if (Date.now() - undoFired < 800) return; tapTask(b.dataset.id, b); }
   else if (a === 'undo') undoTask(b.dataset.id);
   else if (a === 'stick') stick(b);
   else if (a === 'close') closeOv();
-  else if (a === 'gobook') { ovQueue = ovQueue.filter(f => f !== transformBox); ov.classList.remove('on'); ov.innerHTML = ''; V.screen = 'book'; render(); }
+  else if (a === 'gobook') { ovQueue = ovQueue.filter(f => f !== transformBox); ov.classList.remove('on'); ov.innerHTML = ''; V.screen = 'book'; V.bk = null; render(); }
   else if (a === 'unpreview') { V.preview = null; V.pvDate = null; previewDone = {}; go({screen:'home'}); }
   else if (a === 'cal') {
     sfx.tap(); previewDone = {};
@@ -999,7 +1049,7 @@ function parentAct(a, b) {
 
   if (a === 'ptoday') { delete S.done[todayKey()]; toast('오늘 체크를 지웠어요'); }
   if (a === 'pstars') { if (!sure(b)) return; S.kids.forEach(k => { S.stars[k.id] = 0; S.prog[k.id] = 0; S.got[k.id] = 0; S.stuck[k.id] = []; }); toast('별과 스티커를 0개로 바꿨어요'); }
-  if (a === 'pfactory') { if (!sure(b)) return; S = fresh(); SU = {step:1, n:2, names:[]}; save(); V = {screen:'home', kid:null, slot:null, preview:null, pvDate:null}; render(); return; }
+  if (a === 'pfactory') { if (!sure(b)) return; S = fresh(); SU = {step:1, n:2, names:[], rw:null}; save(); V = {screen:'home', kid:null, slot:null, preview:null, pvDate:null}; render(); return; }
   if (a === 'ppin') { const v = val('nPin'); if (/^\d{4}$/.test(v)) { S.pin = v; toast('비밀번호를 바꿨어요'); } else { toast('숫자 4자리로 적어 주세요'); return; } }
   save(); render();
 }
