@@ -209,7 +209,13 @@ adb로 기기에 연결해서 F-Droid, Aurora Store, Fennec(기본 브라우저�
 나는 개발을 몰라. 내가 기기에서 눌러야 하는 건 한 단계씩 쉽게 알려 줘.</div>
     <button class="copy" onclick="navigator.clipboard.writeText(document.getElementById('prompt').innerText).then(()=>{this.textContent='복사했어요 ✓'})">글 복사하기</button>
       </li>
-      <li><b>Claude가 말하는 대로 따라 하기</b><br>중간에 Claude가 기기 화면에 뜬 <b>숫자(연결 코드)</b>를 알려 달라거나, 기기에서 "허용"을 눌러 달라고 할 거예요. 그대로 해 주면 돼요.</li>
+      <li><b>Claude가 말하는 대로 따라 하기</b><br>중간에 Claude가 기기 화면에 뜬 <b>숫자(연결 코드)</b>를 알려 달라거나, 기기에서 "허용"을 눌러 달라고 할 거예요. 그대로 해 주면 돼요.
+        <div class="os" style="margin-top:10px">
+          <div>🙋 Claude가 "이 부분은 아직 안 됐어요", "기기에서 이걸 눌러 주세요"처럼 <b>추가로 해 달라는 게 있으면</b>, 그 말대로 하나씩 따라가면 돼요.</div>
+          <div>🤔 Claude 말이 어렵거나 무슨 뜻인지 모르겠으면, 그냥 이렇게 말하세요.<br><b>"잘 이해가 안 돼. 쉽게 설명해 줘."</b><br><b>"그게 기기 화면 어디에 있어?"</b><br><b>"지금 화면에 이렇게 떠. 다음에 뭘 해?"</b></div>
+          <div>📸 말로 설명하기 어려우면 기기 화면을 사진으로 찍어서 Claude에게 보여 줘도 돼요.</div>
+        </div>
+      </li>
     </ol>
     <div class="note">🔒 <b>다 끝나면 무선 디버깅을 꺼 주세요.</b> 켜 두면 같은 와이파이에 있는 컴퓨터가 기기에 연결을 시도할 수 있어요. 나중에 Claude에게 또 부탁할 일이 생기면 그때 다시 켜면 돼요.</div>
   </section>
