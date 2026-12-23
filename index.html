@@ -1080,7 +1080,7 @@ function parentAct(a, b) {
   if (a === 'pcheerdel') S.cheers.splice(i, 1);
   if (a === 'pcheerreset') { if (!sure(b)) return; S.cheers = [...DEFAULT_CHEERS]; toast('기본 멘트로 바꿨어요'); }
 
-  if (a === 'ploud') { S.loud = !S.loud; applyLoud(); toast(S.loud ? '무음 모드에서도 소리가 나요' : '무음 모드면 소리가 안 나요'); }
+  if (a === 'ploud') { S.loud = !S.loud; applyLoud(); /* 이미 켜진 소리 장치는 예전 설정을 계속 쓰므로 버리고, 다음 소리 때 새로 만듦 */ if (AC) { try { AC.close(); } catch (e) {} AC = null; } toast(S.loud ? '무음 모드에서도 소리가 나요' : '무음 모드면 소리가 안 나요'); }
   if (a === 'ptoday') { delete S.done[todayKey()]; toast('오늘 체크를 지웠어요'); }
   if (a === 'pstars') { if (!sure(b)) return; S.kids.forEach(k => { S.stars[k.id] = 0; S.prog[k.id] = 0; S.got[k.id] = 0; S.stuck[k.id] = []; }); toast('별과 스티커를 0개로 바꿨어요'); }
   if (a === 'pfactory') { if (!sure(b)) return; S = fresh(); SU = {step:1, n:2, names:[], rw:null}; save(); V = {screen:'home', kid:null, slot:null, preview:null, pvDate:null}; render(); return; }
