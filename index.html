@@ -274,7 +274,7 @@ function defaultPlan() {
 const KEY = 'transformRoutine.v1';
 function fresh() {
   return { v:1, setup:false, pin:'', kids:[], plans:{}, stars:{}, prog:{}, got:{}, stuck:{},
-           cheers:[...DEFAULT_CHEERS], cheerIdx:0, done:{} };
+           cheers:[...DEFAULT_CHEERS], cheerIdx:0, done:{}, loud:true };
 }
 function addKid(name) {
   const used = S.kids.map(k => k.color);
@@ -343,10 +343,29 @@ function robotSVG(c) {
 
 /* ───────── 소리 ───────── */
 let AC;
+// 아이폰·아이패드 무음 모드에서도 소리 내기 (부모 모드에서 끌 수 있음)
+// 'playback' = 음악 앱처럼 다룸 → 무음 스위치를 무시. 'auto' = 원래대로(무음이면 효과음 안 남)
+// 이 기능이 없는 브라우저(안드로이드, 옛날 아이폰)에서는 그냥 아무 일도 안 함
+function applyLoud() {
+  try { if (navigator.audioSession) navigator.audioSession.type = S.loud ? 'playback' : 'auto'; } catch (e) {}
+}
+applyLoud();
 // 소리 장치 준비: 브라우저는 화면을 한 번 만지기 전엔 소리를 막아 두므로, 멈춰 있으면 다시 깨움
+// 아이폰은 말소리(음성 읽기)가 나오면 효과음 장치를 '끊김(interrupted)' 상태로 만들고 다시 안 켜 주는 일이 있음
+// → 끊겼거나 깨우기에 실패한 장치는 버리고 새로 만듦
+let acBroken = false;
 function ac() {
-  AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-  if (AC.state !== 'running') AC.resume().catch(() => {});
+  if (AC && (acBroken || AC.state === 'interrupted' || AC.state === 'closed')) {
+    try { AC.close(); } catch (e) {}
+    AC = null; acBroken = false;
+  }
+  if (!AC) {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (AC.state !== 'running') {
+    const c = AC;
+    c.resume().then(() => { if (c.state !== 'running') acBroken = true; }).catch(() => { acBroken = true; });
+  }
   return AC;
 }
 // 처음 화면을 만질 때 소리 장치를 미리 깨워 둠 (처음 설정 화면처럼 소리가 없는 곳에서 시작해도 이후 소리가 나게)
@@ -554,7 +573,7 @@ function setupAct(a, b) {
     S.setup = true; save();
     V = {screen:'home', kid:null, slot:null, preview:null, pvDate:null};
     render();
-    showOv(`<h2>준비 끝! 🎉</h2><div class="cheer" style="font-size:22px">예시 루틴이 들어 있어요.<br>⚙️ 버튼을 <b>1.5초 꾹</b> 누르면 부모 모드에서<br>할 일, 스티커, 선물, 응원 멘트를 바꿀 수 있어요.</div><button class="okbtn" data-act="close">알겠어요</button>`);
+    showOv(`<h2>준비 끝! 🎉</h2><div class="cheer" style="font-size:22px">예시 루틴이 들어 있어요.<br>⚙️ 버튼을 <b>1.5초 꾹</b> 누르면 부모 모드에서<br>할 일, 스티커, 선물, 응원 멘트를 바꿀 수 있어요.</div><div class="hint">🔇 소리가 안 나면 기기의 무음 모드를 꺼 주세요. 아이 이름을 불러 주는 말소리도 무음을 꺼야 나와요.</div><button class="okbtn" data-act="close">알겠어요</button>`);
     return;
   }
   render();
@@ -884,6 +903,12 @@ function parentView() {
     </div>
     <div class="hint">첫 화면 달력에서 날짜를 눌러도 돼요. 미리보기에서 누른 것은 별·스티커·기록에 남지 않아요.</div>
 
+    <h3>소리</h3>
+    <div class="flex">
+      <button class="pbtn ${S.loud ? 'blue' : ''}" data-act="ploud">${S.loud ? '🔊 무음 모드에서도 소리 내기: 켜짐' : '🔇 무음 모드에서도 소리 내기: 꺼짐'}</button>
+    </div>
+    <div class="hint">아이폰·아이패드는 무음 모드면 소리가 안 나요. 켜 두면 무음이어도 <b>효과음</b>은 나요. 말소리(이름 부르기, 칭찬 멘트)는 무음 모드를 꺼야 나와요.<br>조용히 쓰고 싶을 때(동생이 잘 때 등)는 꺼 두세요. 안드로이드는 이 설정과 상관없어요.</div>
+
     <h3>백업</h3>
     <div class="hint" style="margin:0 0 8px">별·스티커·루틴·사진이 이 기기 안에만 있어요. 가끔 백업 코드를 카톡이나 메모장에 저장해 두세요. 다른 기기로 옮길 때도 써요.</div>
     <div class="flex">
@@ -1055,6 +1080,7 @@ function parentAct(a, b) {
   if (a === 'pcheerdel') S.cheers.splice(i, 1);
   if (a === 'pcheerreset') { if (!sure(b)) return; S.cheers = [...DEFAULT_CHEERS]; toast('기본 멘트로 바꿨어요'); }
 
+  if (a === 'ploud') { S.loud = !S.loud; applyLoud(); toast(S.loud ? '무음 모드에서도 소리가 나요' : '무음 모드면 소리가 안 나요'); }
   if (a === 'ptoday') { delete S.done[todayKey()]; toast('오늘 체크를 지웠어요'); }
   if (a === 'pstars') { if (!sure(b)) return; S.kids.forEach(k => { S.stars[k.id] = 0; S.prog[k.id] = 0; S.got[k.id] = 0; S.stuck[k.id] = []; }); toast('별과 스티커를 0개로 바꿨어요'); }
   if (a === 'pfactory') { if (!sure(b)) return; S = fresh(); SU = {step:1, n:2, names:[], rw:null}; save(); V = {screen:'home', kid:null, slot:null, preview:null, pvDate:null}; render(); return; }
