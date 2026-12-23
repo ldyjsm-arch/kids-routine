@@ -343,9 +343,17 @@ function robotSVG(c) {
 
 /* ───────── 소리 ───────── */
 let AC;
+// 소리 장치 준비: 브라우저는 화면을 한 번 만지기 전엔 소리를 막아 두므로, 멈춰 있으면 다시 깨움
+function ac() {
+  AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state !== 'running') AC.resume().catch(() => {});
+  return AC;
+}
+// 처음 화면을 만질 때 소리 장치를 미리 깨워 둠 (처음 설정 화면처럼 소리가 없는 곳에서 시작해도 이후 소리가 나게)
+['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => { try { ac(); } catch (e) {} }, {capture: true, passive: true}));
 function tone(freqs, dur = .12, type = 'triangle', vol = .25) {
   try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    ac();
     const t = AC.currentTime;
     freqs.forEach((f, i) => {
       const o = AC.createOscillator(), g = AC.createGain();
@@ -387,7 +395,7 @@ const sfx = {
   // 부릉부릉 엔진 소리: 폭발('툭') 소리를 이어 붙여 부릉·부릉·출발 (음성 엔진과 상관없이 바로 나옴)
   vroom: () => {
     try {
-      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      ac();
       vroomBuf = vroomBuf || makeVroom(AC);
       const src = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter();
       src.buffer = vroomBuf; g.gain.value = .35;
